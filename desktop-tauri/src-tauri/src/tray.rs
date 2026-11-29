@@ -22,6 +22,7 @@ use crate::state::AppState;
 pub const TRAY_ID: &str = "main-tray";
 const MENU_SHOW: &str = "tray-show";
 const MENU_CHECK_UPDATE: &str = "tray-check-update";
+const MENU_RESTART_APP: &str = "tray-restart-app";
 const MENU_QUIT: &str = "tray-quit";
 #[cfg(target_os = "linux")]
 const MENU_COMPATIBILITY: &str = "tray-compatibility";
@@ -39,6 +40,13 @@ fn build_menu(app: &AppHandle, locale: Locale) -> tauri::Result<Menu<tauri::Wry>
         app,
         MENU_CHECK_UPDATE,
         native_ui::text_for(locale, TextKey::TrayCheckUpdate),
+        true,
+        None::<&str>,
+    )?;
+    let restart_item = MenuItem::with_id(
+        app,
+        MENU_RESTART_APP,
+        native_ui::text_for(locale, TextKey::TrayRestartApp),
         true,
         None::<&str>,
     )?;
@@ -64,6 +72,7 @@ fn build_menu(app: &AppHandle, locale: Locale) -> tauri::Result<Menu<tauri::Wry>
         &[
             &show_item,
             &check_update_item,
+            &restart_item,
             &compatibility_item,
             &separator,
             &quit_item,
@@ -72,7 +81,13 @@ fn build_menu(app: &AppHandle, locale: Locale) -> tauri::Result<Menu<tauri::Wry>
     #[cfg(not(target_os = "linux"))]
     Menu::with_items(
         app,
-        &[&show_item, &check_update_item, &separator, &quit_item],
+        &[
+            &show_item,
+            &check_update_item,
+            &restart_item,
+            &separator,
+            &quit_item,
+        ],
     )
 }
 
@@ -97,6 +112,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id().as_ref() {
             MENU_SHOW => show_main_window(app),
             MENU_CHECK_UPDATE => request_update_check(app),
+            MENU_RESTART_APP => request_restart(app),
             #[cfg(target_os = "linux")]
             MENU_COMPATIBILITY => crate::graphics::confirm_compatibility_restart(app),
             MENU_QUIT => request_exit(app),
@@ -141,6 +157,13 @@ fn request_update_check(app: &AppHandle) {
     app.state::<AppState>().window.request_update_check();
     show_main_window(app);
     let _ = app.emit_to(crate::MAIN_WINDOW_LABEL, "tray:check-update", ());
+}
+
+/// 重启整个应用。网关是进程内的 HTTP 服务，应用重启即网关重启，
+/// 不存在「只重启网关、窗口不动」的独立路径（生命周期是一次性设计）。
+/// 失败由退出协调器弹原生提示，这里不重复报。
+fn request_restart(app: &AppHandle) {
+    let _ = crate::commands::schedule_app_restart(app);
 }
 
 #[tauri::command]

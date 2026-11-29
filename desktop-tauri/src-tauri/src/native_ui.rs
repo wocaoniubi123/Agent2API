@@ -45,6 +45,7 @@ impl Locale {
 pub(crate) enum TextKey {
     TrayShowMain,
     TrayCheckUpdate,
+    TrayRestartApp,
     TrayQuit,
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     CompatibilityRestart,
@@ -82,9 +83,10 @@ pub(crate) enum TextKey {
 
 impl TextKey {
     #[cfg(test)]
-    const ALL: [Self; 31] = [
+    const ALL: [Self; 32] = [
         Self::TrayShowMain,
         Self::TrayCheckUpdate,
+        Self::TrayRestartApp,
         Self::TrayQuit,
         Self::CompatibilityRestart,
         Self::CompatibilityRestartMessage,
@@ -179,6 +181,14 @@ pub(crate) fn text_for(locale: Locale, key: TextKey) -> &'static str {
             "Verificar atualizações",
         ],
         TextKey::TrayQuit => ["退出", "結束", "Quit", "終了", "종료", "Sair"],
+        TextKey::TrayRestartApp => [
+            "重启应用",
+            "重新啟動應用程式",
+            "Restart Agent2API",
+            "Agent2API を再起動",
+            "Agent2API 다시 시작",
+            "Reiniciar Agent2API",
+        ],
         TextKey::CompatibilityRestart => [
             "以兼容模式重启",
             "以相容模式重新啟動",
