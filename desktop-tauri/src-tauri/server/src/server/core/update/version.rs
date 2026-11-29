@@ -17,16 +17,7 @@ use serde_json::Value;
 use crate::server::config::UpdateChannels;
 
 /// 官网发布策略尚未取得时使用的产物标识；所有查询仍通过官网。
-///
-/// ── 自用 fork 的取值（2026-11-15）───────────────────────────
-/// 上游这里是 `Agent2Builder/agent2api-releases`（专用构建账号）。本 fork 改成
-/// 自己的仓库：安装包由本地 `tauri-build` 产出、再用 `gh release create` 上传，
-/// 不再依赖上游那个构建仓库。
-///
-/// 只影响「索引读不到」时的兜底：正常路径走官网（`website::API_BASE`）。
-///
-/// `WORKBUDDY_UPDATE_REPO` 环境变量仍可覆盖（最高优先级，且不读索引）。
-pub const DEFAULT_REPO: &str = "aimod-cc/Agent2API";
+pub const DEFAULT_REPO: &str = "Agent2Builder/agent2api-releases";
 
 /// 项目主页与开源链接不属于更新来源。
 pub const SOURCE_REPO: &str = "aimod-cc/Agent2API";
