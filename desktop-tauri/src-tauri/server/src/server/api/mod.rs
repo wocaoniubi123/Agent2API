@@ -158,6 +158,7 @@ pub mod plugin_desktop_launch;
 pub mod plugin_permissions;
 pub mod plugin_icons;
 pub mod plugin_provider_settings;
+pub mod plugin_third_party;
 // 插件 UI 资源的托管（`/plugins/{pack}/ui/*`）：插件包可以带页面，由网关
 // 出静态资源、客户端 iframe 嵌入。不挂 protected —— 见该文件模块头
 pub mod plugin_ui;
@@ -168,6 +169,9 @@ pub mod prompt;
 pub mod privacy;
 pub mod prompt_rules;
 pub mod protocol;
+// `/v1/responses` 的 WebSocket 入口：复用 POST handler 产出的 SSE 帧，
+// 连接内补齐 `previous_response_id`，见该文件模块头
+pub mod responses_ws;
 pub mod proxies;
 pub mod qoder_umid;
 pub mod queue_api;
@@ -198,6 +202,7 @@ pub mod sanitize;
 pub mod scheduled_tasks;
 pub mod task_jobs;
 pub mod task_plugins;
+pub mod local_collectors;
 pub mod session;
 // 侧边栏布局（GET/PUT /api/sidebar-layout）：桌面壳与网页端两个 origin
 // 共享同一份菜单布局，见该文件模块头

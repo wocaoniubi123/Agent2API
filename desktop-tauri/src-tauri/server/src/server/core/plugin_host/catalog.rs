@@ -762,6 +762,7 @@ pub fn spawn() {
                 if let Err(error) = refresh(false).await {
                     logging::verbose("[Plugin]", &format!("插件自动检查：{error}"));
                 }
+                super::third_party::catalog::refresh_all(false).await;
             }
             tokio::select! {
                 _ = signal().notified() => {},

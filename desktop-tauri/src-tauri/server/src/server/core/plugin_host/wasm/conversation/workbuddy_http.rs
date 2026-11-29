@@ -40,14 +40,13 @@ const ORIGINS: [&str; 4] = [
     "https://www.codebuddy.cn",
 ];
 /// 对话正文上限。条数不单独设闸门：上下文越长条数自然越多，真正会吃掉内存
-/// 的是字节总量与 JSON 节点数，这两道已经守住（15 MiB / 65536 节点，
-/// 折合约 1.6 万条，远在上游对话接口的合理范围内）。曾设过 `messages ≤ 512`
-/// 的条数限制，它与字节限制是两回事，且比节点上限严 20 倍，是长会话
-/// `material:messages-over-512` 的直接拒因（2026-11-19 实测 536 条被拒）。
+/// 的是字节总量与 JSON 节点数，这两道已经守住（字节上限见本行，节点上限 65536）。
+/// 曾设过 `messages ≤ 512` 的条数限制，它与字节限制是两回事，且比节点上限严 20 倍，
+/// 是长会话 `material:messages-over-512` 的直接拒因（2026-11-19 实测 536 条被拒）。
 ///
 /// 上游把这个常量导出给 `script/transport/frozen.rs` 复用（冻结 HTTP 的
 /// 正文上限要跟着一起走），所以是 `pub(in ...)` 而不是文件内私有。
-pub(in crate::server::core::plugin_host) const MAX_BODY: usize = 15 * 1024 * 1024;
+pub(in crate::server::core::plugin_host) const MAX_BODY: usize = 128 * 1024 * 1024;
 const MAX_ENCODED: usize = ((MAX_BODY + 2) / 3) * 4;
 const MAX_HEADER_BYTES: usize = 64 * 1024;
 const MAX_NODES: usize = 65_536;

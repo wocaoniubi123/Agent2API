@@ -79,7 +79,7 @@ fn effective(settings: &CapacitySettings, resources: monitor::Resources) -> Limi
     let auto_memory = (resources.total_bytes / 2) as usize;
     let memory_bytes = if settings.memory_mib == 0 { auto_memory.max(16 * MIB) }
         else { settings.memory_mib.saturating_mul(MIB).min((resources.total_bytes * 3 / 4) as usize).max(16 * MIB) };
-    let process_ceiling = resources.total_bytes.saturating_mul(4) / 5;
+    let process_ceiling = resources.total_bytes.saturating_mul(9) / 10;
     // 只看**本进程**自己的占用 + 内核压力等级，不看整机可用内存。
     //
     // 原先还有一条 `available_bytes < total_bytes / 10`：整机可用内存低于 10%
