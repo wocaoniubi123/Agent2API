@@ -458,7 +458,7 @@ export type SharedWindow = {
   workbuddyDesktop?: AccountsBridge
   wbApp?: {
     esc?: (value: unknown) => string
-    toast?: (message: string, kind?: 'err' | 'ok') => void
+    toast?: (message: string, kind?: 'err' | 'ok' | 'warn') => void
     formatTime?: (value: unknown) => string
     showPage?: (page: string) => void
     refresh?: () => Promise<boolean>
@@ -479,7 +479,7 @@ export type SharedWindow = {
   wbConfirm?: { ask?: (options: ConfirmOptions) => Promise<boolean> }
   /** 桌面壳（React 那棵树）暴露的接口：页面切换、主题、**播报**都走它 */
   wbShell?: {
-    toast?: (message: string, kind?: 'err' | 'ok') => void
+    toast?: (message: string, kind?: 'err' | 'ok' | 'warn') => void
   }
   wbProviders?: {
     labelOf?: (id: string) => string
@@ -577,7 +577,7 @@ export function shared(): SharedWindow {
  * 这个坑让「填写邀请码 / 兑换码」的成功反馈一直不出现 —— 代码写了 toast，
  * 界面毫无反应，排查时一度以为是请求没发出去。
  */
-export function toast(message: string, kind?: 'err' | 'ok'): void {
+export function toast(message: string, kind?: 'err' | 'ok' | 'warn'): void {
   const shell = shared().wbShell?.toast
   if (typeof shell === 'function') {
     shell(message, kind)
