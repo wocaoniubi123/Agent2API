@@ -232,7 +232,7 @@ export function DrawerCapabilitiesTab({ model }: { model: ManageModel }) {
                   placeholder={placeholder}
                   disabled={saving}
                   value={draft[key]}
-                  onChange={e => setDraft(prev => ({ ...prev, [key]: e.currentTarget.value }))}
+                  onChange={e => { const value = e.currentTarget.value; setDraft(prev => ({ ...prev, [key]: value })) }}
                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void saveCaps() } }}
                 />
                 <span className='text-[11px] text-muted-foreground'>
