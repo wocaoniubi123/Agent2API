@@ -363,7 +363,7 @@ pub struct TelemetrySnapshot {
     pub attempts_detail: Vec<AttemptDetail>,
     pub route: Option<Value>,
     pub(crate) vision_calls: Vec<super::vision_compat::VisionCall>,
-    route_revision: u64,
+    pub route_revision: u64,
 }
 
 /// 一个被命中的敏感词及其次数（`TelemetrySnapshot::sensitive_hits` 的元素）。
@@ -407,6 +407,12 @@ pub fn normalize_protocol(raw: &str) -> String {
         }
         "rerank" | "reranks" | "cohere_rerank" | "/rerank" | "/v1/rerank" | "/v2/rerank" => {
             "rerank".to_string()
+        }
+        "decisions" | "decision" | "openai_decisions" | "/decisions" | "/v1/decisions" => {
+            "decisions".to_string()
+        }
+        "systemone" | "system_one" | "system-one" | "typesafe_systemone" | "/systemone" | "/v1/systemone" => {
+            "systemone".to_string()
         }
         "claude_cli" => "claude_cli".to_string(),
         "ai_sdk_ndjson" => "ai_sdk_ndjson".to_string(),
