@@ -4,7 +4,7 @@ import { mountOnPage } from '../island-lazy'
 import { t } from '../i18n'
 import { panelRequest } from './panel-request'
 import { MaintenancePanel } from '../../../ui-shared/maintenance-panel'
-import type { MaintenanceApi, MaintenanceDetail, MaintenanceOverview, MaintenanceQuery, MaintenanceTask, MaintenanceTaskId, MaintenanceTaskPatch } from '../../../ui-shared/maintenance-types'
+import type { MaintenanceApi, MaintenanceDetail, MaintenanceOverview, MaintenanceQuery, MaintenanceTask, MaintenanceTaskId, MaintenanceTaskPatch, WarmupConfig, WarmupConfigPayload } from '../../../ui-shared/maintenance-types'
 
 type Host = {
   workbuddyDesktop?: {
@@ -13,6 +13,8 @@ type Host = {
     runMaintenance(id: MaintenanceTaskId): Promise<MaintenanceDetail>
     retryMaintenance(id: string, itemId?: string): Promise<MaintenanceDetail>
     saveScheduledTask(id: string, patch: MaintenanceTaskPatch): Promise<MaintenanceTask>
+    getWarmupConfig?(): Promise<WarmupConfigPayload>
+    saveWarmupConfig?(config: WarmupConfig): Promise<{ config: WarmupConfig; task?: MaintenanceTask }>
   }
   wbApp?: {
     readonly currentPage?: string
@@ -45,6 +47,16 @@ const api: MaintenanceApi = {
     const data = await panelRequest('POST', '/api/maintenance/daily-sweep/run', {}) as
       { started?: unknown } | undefined
     return { started: data?.started === true }
+  },
+  getWarmupConfig: () => {
+    const b = bridge()
+    if (!b.getWarmupConfig) throw new Error(t('预热配置接口不可用，请更新网关并重新打开页面'))
+    return b.getWarmupConfig()
+  },
+  saveWarmupConfig: config => {
+    const b = bridge()
+    if (!b.saveWarmupConfig) throw new Error(t('预热配置接口不可用，请更新网关并重新打开页面'))
+    return b.saveWarmupConfig(config)
   },
 }
 

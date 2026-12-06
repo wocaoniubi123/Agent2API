@@ -190,8 +190,10 @@ impl Invocation {
         // 否则只看 hostCalls 会误以为插件在死循环调 API。
         snapshot["readCalls"] = json!(context.reads);
         snapshot["memoryBytes"] = json!(limits.linear_bytes);
+        let large_payload_call = self.method == proto::methods::gateway::CONVERSATION
+            || matches!(self.method.as_str(), "images.generate" | "images.edit");
         snapshot["memoryLimitBytes"] = json!(
-            context.shared.options.effective_memory_mib(self.method == proto::methods::gateway::CONVERSATION, input_bytes) * 1024 * 1024
+            context.shared.options.effective_memory_mib(large_payload_call, input_bytes) * 1024 * 1024
         );
         snapshot["tableBytes"] = json!(limits.table_bytes);
         snapshot["stackLimitBytes"] = json!(super::compilation::MAX_WASM_STACK_BYTES);

@@ -1,5 +1,6 @@
 export type MaintenanceTaskId =
   | 'credentialMaintenance'
+  | 'accountWarmup'
   | 'modelRefresh'
   | 'updateCheck'
   | 'pluginCatalogCheck'
@@ -8,6 +9,57 @@ export type MaintenanceTaskId =
 export type MaintenanceSource = 'automatic' | 'manual' | 'passive'
 export type MaintenanceResultStatus = 'refreshed' | 'skipped' | 'failed'
 export type MaintenanceRunStatus = 'running' | 'completed' | 'partial' | 'failed' | 'skipped' | 'interrupted'
+
+export type WarmupScheduleMode = 'weekly' | 'daily' | 'hourly' | 'on_reset'
+export type WarmupWindowTarget = 'weekly' | '5h' | 'either'
+
+export type ProviderWarmupRule = {
+  enabled: boolean
+  accountScope: 'all_enabled' | 'selected'
+  accountIds: string[]
+  targets: Record<string, string>
+}
+
+export type WarmupConfig = {
+  enabled: boolean
+  windowTarget: WarmupWindowTarget
+  scheduleMode: WarmupScheduleMode
+  weeklyDays: number[]
+  runTime: string
+  everyDays: number
+  everyHours: number
+  cooldownHours: number
+  onlyFullWindow: boolean
+  prompt: string
+  providers: Record<string, ProviderWarmupRule>
+}
+
+export type WarmupGroupOption = {
+  id: string
+  name: string
+  defaultModel: string
+  models: string[]
+}
+
+export type WarmupAccountOption = {
+  id: string
+  name: string
+  enabled: boolean
+  hasUnstartedWeekly: boolean
+  hasUnstarted5h: boolean
+}
+
+export type WarmupProviderOption = {
+  id: string
+  label: string
+  accounts: WarmupAccountOption[]
+  groups: WarmupGroupOption[]
+}
+
+export type WarmupConfigPayload = {
+  config: WarmupConfig
+  providers: WarmupProviderOption[]
+}
 
 export type MaintenanceTask = {
   id: MaintenanceTaskId
@@ -24,6 +76,8 @@ export type MaintenanceTask = {
   checkMode?: 'follow' | 'custom'
   autoUpdate?: boolean
   saved?: boolean
+  scheduleSummary?: string
+  warmupConfig?: WarmupConfig
 }
 
 export type MaintenanceItem = {
@@ -46,6 +100,9 @@ export type MaintenanceItem = {
   currentVersion?: string | null
   latestVersion?: string | null
   changeLabel?: string | null
+  warmupGroup?: string | null
+  warmupModel?: string | null
+  warmupPrompt?: string | null
 }
 
 export type MaintenanceRun = {
@@ -94,15 +151,18 @@ export type MaintenanceApi = {
   detail(id: string): Promise<MaintenanceDetail>
   run(taskId: MaintenanceTaskId): Promise<MaintenanceDetail>
   retry(id: string, itemId?: string): Promise<MaintenanceDetail>
-save(taskId: MaintenanceTaskId, patch: MaintenanceTaskPatch): Promise<MaintenanceTask>
+  save(taskId: MaintenanceTaskId, patch: MaintenanceTaskPatch): Promise<MaintenanceTask>
   /** 保存每日全量强刷（可选：没有这个能力的调用方不传）。 */
   saveDailySweep?(patch: { enabled: boolean; at: string }): Promise<{ enabled: boolean; at: string } | undefined>
   /** 立刻执行一次全量强刷（不等每日时刻）；服务端异步起，立刻返回 started。 */
   runDailySweep?(): Promise<{ started?: boolean } | undefined>
+  getWarmupConfig?(): Promise<WarmupConfigPayload>
+  saveWarmupConfig?(config: WarmupConfig): Promise<{ config: WarmupConfig; task?: MaintenanceTask }>
 }
 
 export const MAINTENANCE_TASKS: readonly MaintenanceTaskId[] = [
   'credentialMaintenance',
+  'accountWarmup',
   'modelRefresh',
   'updateCheck',
   'pluginCatalogCheck',
