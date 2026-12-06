@@ -38,6 +38,7 @@ import { bindQueueDrag, type QueueDrop } from './accounts-queue-drag'
 import { DesktopLaunchRecovery } from './accounts-desktop-recovery'
 import { AccountsDialogs } from './accounts-dialogs'
 import { InviteCodeDialog } from './accounts-invite-dialog'
+import { UsageScheduleDialog } from './settings-usage-schedule'
 import { AccountWarmupBanner } from './accounts-warmup'
 import { HiddenAccountsDrawer, HiddenAccountsEmptyNote, HiddenAccountsEntry, type HiddenAccountsDrawerHandle } from './accounts-hidden-notice'
 import { getPluginStartup, hiddenWithStartup, subscribePluginStartup } from '../../../ui-shared/plugin-startup'
@@ -227,6 +228,7 @@ function AccountsPage() {
   }, [filterSignature, store.groupTotalFiltered])
   React.useEffect(() => { if (listRef.current) listRef.current.scrollTop = 0 }, [paging.page, paging.size])
   const [groupOrderOpen, setGroupOrderOpen] = React.useState(false)
+  const [usageScheduleOpen, setUsageScheduleOpen] = React.useState(false)
   const groupLocked = allGroups.length < 2 || store.filter.provider !== 'all'
   const groupUnavailableMessage = allGroups.length < 2
     ? t('只有一个提供商，无需调整顺位')
@@ -623,6 +625,11 @@ function AccountsPage() {
                   onClick={() => setInviteOpen(true)}>{t('邀请码')}</Button>
                 )
               : null}
+            <Button id='btn-usage-schedule' variant='outline'
+              title={t('配置余额自动查询的活跃补查、空闲降频、禁用账号与同出口错峰策略')}
+              onClick={() => setUsageScheduleOpen(true)}>
+              {t('查询调度')}
+            </Button>
           </div>
         </div>
 
@@ -809,6 +816,7 @@ function AccountsPage() {
         />
       </Card>
       <AccountsDialogs />
+      <UsageScheduleDialog open={usageScheduleOpen} onOpenChange={setUsageScheduleOpen} />
       {groupOrderOpen ? <AccountsGroupOrder onClose={() => setGroupOrderOpen(false)} /> : null}
       <HiddenAccountsDrawer ref={hiddenDrawerRef} hidden={hidden} />
     </>

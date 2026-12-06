@@ -171,6 +171,14 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     selector: '#settings-login-no-auto-open',
     heading: t('AI 账号授权方式'),
   },
+  {
+    id: 'general-onboarding',
+    category: 'general',
+    title: t('新手引导'),
+    summary: t('重新播放界面功能悬浮导览，或重新打开首次启动设置向导'),
+    keywords: '新手引导 新手教程 导览 向导 首次启动 onboarding tutorial tour wizard guide',
+    heading: t('新手引导'),
+  },
 
   // ── 显示 ──
   {
@@ -263,6 +271,15 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     summary: t('配置请求头识别规则，区分 Claude Code、Cursor、Codex 等来源客户端'),
     keywords: '客户端识别 来源声明 user-agent 请求头 规则 claude cursor codex client identification',
     heading: t('客户端识别'),
+  },
+  {
+    id: 'gateway-usage-schedule',
+    category: 'gateway',
+    title: t('余额自动查询调度'),
+    summary: t('配置调用后快速补查、空闲账号自动降频、已禁用账号策略与同出口防风控错峰'),
+    keywords: '余额 额度 查询 调度 降频 错峰 补查 空闲 禁用 风控 usage query schedule throttle stagger',
+    selector: '#settings-usage-schedule',
+    heading: t('余额自动查询调度'),
   },
   {
     id: 'gateway-queue',
