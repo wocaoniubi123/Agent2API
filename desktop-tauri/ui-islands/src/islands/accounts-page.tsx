@@ -37,7 +37,6 @@ import {
 import { bindQueueDrag, type QueueDrop } from './accounts-queue-drag'
 import { DesktopLaunchRecovery } from './accounts-desktop-recovery'
 import { AccountsDialogs } from './accounts-dialogs'
-import { TodayGainDialog } from './accounts-today-gain'
 import { InviteCodeDialog } from './accounts-invite-dialog'
 import { AccountWarmupBanner } from './accounts-warmup'
 import { HiddenAccountsDrawer, HiddenAccountsEmptyNote, HiddenAccountsEntry, type HiddenAccountsDrawerHandle } from './accounts-hidden-notice'
@@ -345,8 +344,6 @@ function AccountsPage() {
   const allCollapsed = allGroups.length > 0 && allGroups.every(group => store.collapsed.has(group.provider))
   /** 宽屏平铺、窄屏抽屉，筛选值始终由同一份 store 维护。 */
   const [filterOpen, setFilterOpen] = React.useState(false)
-  /** 「今日积分获得」弹窗（汇总今天的发放：哪个号、通过什么、多少分） */
-  const [todayGainOpen, setTodayGainOpen] = React.useState(false)
   /** 「邀请码」弹窗：按平台分组，只列支持邀请码的账号 */
   const [inviteOpen, setInviteOpen] = React.useState(false)
   /** 当前生效的筛选条数：给「筛选」按钮上的角标用，让用户知道列表被收窄了 */
@@ -617,12 +614,6 @@ function AccountsPage() {
                 </span>
               )}
             </Button>
-            {/* 汇总今天的积分发放：哪个号、通过什么拿的、一共多少分。
-                数据来自余额快照里的 credits[]，不需要新接口（见 accounts-today-gain 模块头） */}
-            <Button id='btn-today-gain' variant='outline'
-              disabled={!all.some(supportsUsage)}
-              title={t('今天的积分发放汇总：按账号、按获得途径、逐笔明细')}
-              onClick={() => setTodayGainOpen(true)}>{t('今日积分')}</Button>
             {/* 邀请码：按平台能力门控 —— 只有存在「支持邀请码」的账号时才出现，
                 所以没有 Loomy 账号的机器上不会看到这个按钮 */}
             {all.some(supportsInviteCode)
@@ -635,7 +626,6 @@ function AccountsPage() {
           </div>
         </div>
 
-        <TodayGainDialog open={todayGainOpen} onClose={() => setTodayGainOpen(false)} />
         <InviteCodeDialog open={inviteOpen} onClose={() => setInviteOpen(false)} />
         <UsageBatchBanner
           onlyFailed={store.usageFailedOnly}
