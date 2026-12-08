@@ -116,6 +116,9 @@ import {
   saveDeveloperRoleCompat,
   saveReasoningCollapse,
   saveTimeoutField,
+  clearStreamKeepaliveError,
+  reloadStreamKeepalive,
+  saveStreamKeepalive,
   saveToggle,
   selectCategory,
   showCategory,
@@ -795,6 +798,61 @@ function TimeoutPane({ snap }: { snap: SettingsSnapshot }) {
 
 /* ─── 网关分类 ─────────────────────────────── */
 
+function StreamKeepalivePanel({ snap }: { snap: SettingsSnapshot }) {
+  const state = snap.streamKeepalive
+  const busy = snap.busy === 'streamKeepalive'
+  const [draft, setDraft] = React.useState(String(state.seconds))
+  React.useEffect(() => { setDraft(String(state.seconds)) }, [state.seconds, state.status])
+  const seconds = Number(draft)
+  const valid = Number.isInteger(seconds) && seconds >= state.min && seconds <= state.max
+  return (
+    <Card render={<section />} className='panel'>
+      <PanelHead
+        title={t('心跳保活')}
+        tip={TIPS.streamKeepalive}
+        badge={state.status === 'ready'
+          ? <StatusBadge tone={state.enabled ? 'ok' : 'idle'}>{state.enabled ? t('已开启') : t('已关闭')}</StatusBadge>
+          : state.status === 'unavailable'
+            ? <StatusBadge tone='bad'>{t('读取失败')}</StatusBadge>
+            : <StatusBadge tone='idle'>{t('检测中…')}</StatusBadge>}
+        actions={<Button id='btn-stream-keepalive-reload' variant='outline' disabled={busy || state.status === 'loading'} onClick={() => void reloadStreamKeepalive()}>{t('重新读取')}</Button>}
+      />
+      <CardContent className='panel-body'>
+        <div className='retention-list'>
+          <SwitchRow
+            id='settings-stream-keepalive'
+            label={t('启用流式心跳保活')}
+            tip={TIPS.streamKeepalive}
+            checked={state.enabled}
+            disabled={busy || state.status !== 'ready'}
+            onCheckedChange={next => { clearStreamKeepaliveError(); void saveStreamKeepalive({ enabled: next }) }}
+          />
+          <div className='flex flex-wrap items-center gap-2'>
+            <Input
+              id='settings-stream-keepalive-seconds'
+              className='w-[110px] font-mono text-[13px]'
+              type='number'
+              min={state.min}
+              max={state.max}
+              aria-label={t('心跳间隔')}
+              value={draft}
+              disabled={busy || state.status !== 'ready'}
+              onChange={event => { clearStreamKeepaliveError(); setDraft(event.target.value) }}
+            />
+            <span className='text-muted-foreground'>{t('秒')}</span>
+            <Button disabled={busy || state.status !== 'ready' || !valid || seconds === state.seconds}
+              onClick={() => void saveStreamKeepalive({ seconds })}>{t('保存')}</Button>
+          </div>
+        </div>
+        {state.saveError ? <div className='hint text-destructive' role='alert'>{state.saveError}</div> : null}
+        <div className='hint retention-note'>
+          {t('静默超过该时长时：SSE 发送 `: keepalive` 注释行，WebSocket 发送 Ping 帧，不进入业务事件。范围 {min}~{max} 秒。', { min: state.min, max: state.max })}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 function GatewayPane({ snap }: { snap: SettingsSnapshot }) {
   return (
     <>
@@ -822,6 +880,8 @@ function GatewayPane({ snap }: { snap: SettingsSnapshot }) {
       </Card>
 
       <TimeoutPane snap={snap} />
+
+      <StreamKeepalivePanel snap={snap} />
 
       <Card render={<section />} className='panel'>
         <PanelHead
