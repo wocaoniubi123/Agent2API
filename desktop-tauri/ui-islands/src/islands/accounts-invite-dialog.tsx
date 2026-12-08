@@ -198,7 +198,7 @@ export function InviteCodeDialog({
       const payload = await panelRequest('POST', `/api/accounts/${encodeURIComponent(id)}/invite-code`, { code: trimmed })
       const status = readStatus(payload)
       setRows(current => current.map(item => (item.id === id
-        ? { ...item, busy: false, state: 'ready', activated: status.activated, code: status.code || trimmed, ownCodes: status.ownCodes.length ? status.ownCodes : item.ownCodes, actions: status.actions }
+        ? { ...item, busy: false, state: 'ready', activated: status.activated, code: status.code || trimmed, ownCodes: status.ownCodes.length ? status.ownCodes : item.ownCodes }
         : item)))
       if (!quiet) {
         const who = rows.find(item => item.id === id)?.name || ''
