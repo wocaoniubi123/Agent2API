@@ -729,6 +729,23 @@ pub(crate) async fn run_checkin_selected(
             reason,
         );
     }
+    // ── 连登管家不在这里触发（本 fork 的改动）────────────────────
+    //
+    // 上游原本在批量签到末尾调 `spawn_streak_bonus`，让它去跑「补签 → 档位
+    // 兑换 → 抽奖」。但那条路向插件发的是
+    //
+    //     admin_action(&store, "", "growth.streak.batch", &Value::Null)
+    //                            ↑ 空 account
+    //
+    // 而 workbuddy 插件 `admin.rs` 对空 account 的批量动作一律返回
+    // 501 `host_account_task_dispatch_required`（插件不允许自己枚举全库账号，
+    // 必须由主程序按账号派发）。所以这条调用 100% 失败，只留一条 verbose 日志。
+    //
+    // 该功能已由插件定时任务接管：`wasm/workbuddy/src/tasks.rs` 申报的
+    // `growth-streak`（action = `growth.streak`），走 `tasks.run` 逐账号派发，
+    // account 非空，`admin.rs:77-79` 正常执行 `growth::streak::run`。
+    //
+    // 因此这里不再发起调用。函数本体保留只为与上游结构对齐，已无人调用。
     Ok(json!({
         "results": results,
         "succeeded": succeeded,
@@ -738,4 +755,56 @@ pub(crate) async fn run_checkin_selected(
         "failed": failures.iter().take(5).cloned().collect::<Vec<_>>(),
         "failedCount": failures.len(),
     }))
+}
+
+/// 连登管家：后台跑「补签 → 档位兑换 → 抽奖」，不阻塞签到响应。
+///
+/// 抽成独立函数的原因有三条：
+///   1. **不阻塞**：见 `run_checkin` 里那段「为什么是后台任务」；
+///   2. **隔离失败**：里面任何错误都只进日志，不会冒泡到签到结果；
+///   3. **串行闸**：同一时刻只允许一轮在跑（手动连点签到不会叠出两轮
+///      重复兑换 / 抽奖 —— 上游幂等，但重复打请求本身是浪费且招风控）。
+#[allow(dead_code)]
+fn spawn_streak_bonus(store: AccountStore, targets: Vec<Value>) {
+    /// 进程内串行闸：`swap(true)` 抢到才跑，跑完复位。
+    static RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if RUNNING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        logging::verbose("[Streak]", "上一轮连登管家仍在执行，本次跳过");
+        return;
+    }
+    crate::spawn_task(async move {
+        // 连登管家的执行体在插件里（`growth.streak.batch` 自己列本家账号、
+        // 自己门控、自己错峰）。网关只拿回 `{done, failed}` 两个计数记日志。
+        // 插件没装时安静跳过 —— 这是个附加动作，不该在日志里刷错误。
+        let Some(adapter) =
+            crate::server::core::providers::adapter::adapter_by_id("workbuddy")
+        else {
+            RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
+            return;
+        };
+        let summary = match adapter
+            .admin_action(&store, "", "growth.streak.batch", &Value::Null)
+            .await
+        {
+            Ok(summary) => summary,
+            Err(error) => {
+                logging::verbose("[Streak]", &format!("连登管家失败: {}", error.message));
+                RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
+                return;
+            }
+        };
+        let _ = &targets;
+        let done = summary.get("done").and_then(Value::as_u64).unwrap_or(0);
+        let failed = summary.get("failed").and_then(Value::as_u64).unwrap_or(0);
+        if done > 0 || failed > 0 {
+            logging::log(
+                "[Streak]",
+                &format!(
+                    "连登管家完成：{done} 项动作{}",
+                    if failed > 0 { format!("，{failed} 项失败") } else { String::new() }
+                ),
+            );
+        }
+        RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
+    });
 }

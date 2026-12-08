@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 
 use super::{
     activity_report_ok, checkin_completed_today, checkin_for, day_completed, failure_of,
-    is_available, provider_of, spawn_streak_bonus, supports_checkin, web_conversation_ok,
+    is_available, provider_of, supports_checkin, web_conversation_ok,
     CheckinError,
 };
 use crate::server::core::account_store::AccountStore;
@@ -544,7 +544,6 @@ pub(crate) async fn run_schedule_targets(
 
     let manual = matches!(source, "single" | "manual");
     let mut results = Vec::with_capacity(scoped.len());
-    let mut daily_targets = Vec::new();
     for (target_key, account) in &scoped {
         let (kind, real_provider) = target::parse(target_key);
         let account_id = account.get("id").and_then(Value::as_str).unwrap_or("");
@@ -571,7 +570,6 @@ pub(crate) async fn run_schedule_targets(
 
         let mut row = match kind {
             TargetKind::Daily => {
-                daily_targets.push(account.clone());
                 let row = checkin_for(store, billing, account, manual).await;
                 if let Some(account_id) = row.get("id").and_then(Value::as_str) {
                     if day_completed(&row)
@@ -683,9 +681,6 @@ pub(crate) async fn run_schedule_targets(
         }),
         reason,
     );
-    if !daily_targets.is_empty() {
-        spawn_streak_bonus(store.clone(), daily_targets);
-    }
     Ok(json!({
         "results": results,
         "succeeded": succeeded,
