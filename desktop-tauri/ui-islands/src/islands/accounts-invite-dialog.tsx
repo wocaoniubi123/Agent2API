@@ -14,10 +14,12 @@
  *
  * ── 三个层级的操作 ────────────────────────────────────────────
  *   平台头部  点击折叠 / 展开这一组
- *   顶部批量  [填写邀请码] + [填给未填的 N 个号]：一次打多个，只打还没填过的
- *   每行按钮  [填写] 行内展开输入框，只给这一个号绑码
- *             [查看] 行内列出这个号**自己的**邀请码与使用次数（`0/20` 这种）
- *             [兑换] 行内展开输入框，兑一个兑换码
+ *   平台批量  [批量填写] + [填给未填的 N 个号]：一次打多个，只打还没填过的
+ *             仅当这一组里有号申报了 `bind` 才出现
+ *   每行按钮  按插件申报渲染，报几颗显示几颗（`invite.status` 的 `actions`）：
+ *             [查看] 恒有（`status` 是基础动作）
+ *             [填写] 仅 `bind`：行内展开输入框，只给这一个号绑码
+ *             [兑换] 仅 `redeem`：行内展开输入框，兑一个兑换码
  *
  * ── 一个容易搞错的点：没绑过码的号**也有**自己的邀请码 ──────────
  * 实测：`00687`（`activated: false`）的 `invitation-codes` 照样返回
@@ -52,6 +54,8 @@ type InviteRow = {
   activated: boolean
   code: string
   ownCodes: OwnCode[]
+  /** 插件申报的操作能力；没申报时只有 'status' */
+  actions: string[]
   error: string
   busy: boolean
 }
@@ -62,8 +66,17 @@ function providerLabelOf(provider: string): string {
   return (typeof label === 'string' && label.trim()) || provider || t('未标注平台')
 }
 
-/** 从网关响应里抽出「能不能填 / 填了什么 / 我的码用了几次」 */
-function readStatus(payload: unknown): { activated: boolean; code: string; ownCodes: OwnCode[] } {
+/** 插件没申报时按「只给查看」处理 */
+function readActions(payload: unknown): string[] {
+  const data = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>
+  const raw = Array.isArray(data.actions) ? data.actions : []
+  const allowed = ['status', 'bind', 'redeem']
+  const picked = raw.filter((item): item is string => typeof item === 'string' && allowed.includes(item))
+  return picked.length ? picked : ['status']
+}
+
+/** 从网关响应里抽出「能不能填 / 填了什么 / 我的码用了几次 / 插件申报了哪些动作」 */
+function readStatus(payload: unknown): { activated: boolean; code: string; ownCodes: OwnCode[]; actions: string[] } {
   const data = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>
   const activated = data.activated === true
   const code = typeof data.appliedInvitationCode === 'string' ? data.appliedInvitationCode : ''
@@ -81,7 +94,7 @@ function readStatus(payload: unknown): { activated: boolean; code: string; ownCo
       status: typeof entry.status === 'string' ? entry.status : '',
     })
   }
-  return { activated, code, ownCodes }
+  return { activated, code, ownCodes, actions: readActions(payload) }
 }
 
 export function InviteCodeDialog({
@@ -120,6 +133,10 @@ export function InviteCodeDialog({
 
   const pendingRows = rows.filter(row => row.state === 'ready' && !row.activated)
   const filledCount = rows.filter(row => row.state === 'ready' && row.activated).length
+  /** 申报了 bind 的号：顶部「可填 K 个」与批量入口的显隐都看这一组 */
+  const bindRows = rows.filter(row => row.actions.includes('bind'))
+  const bindCount = bindRows.length
+  const bindFilled = bindRows.filter(row => row.state === 'ready' && row.activated).length
 
   const refresh = React.useCallback(async () => {
     const targets = allAccounts().filter(account => supportsInviteCode(account))
@@ -131,6 +148,7 @@ export function InviteCodeDialog({
       activated: false,
       code: '',
       ownCodes: [],
+      actions: ['status'],
       error: '',
       busy: false,
     }))
@@ -146,7 +164,7 @@ export function InviteCodeDialog({
           const payload = await panelRequest('GET', `/api/accounts/${encodeURIComponent(row.id)}/invite-code`)
           const status = readStatus(payload)
           setRows(current => current.map(item => (item.id === row.id
-            ? { ...item, state: 'ready', activated: status.activated, code: status.code, ownCodes: status.ownCodes }
+            ? { ...item, state: 'ready', activated: status.activated, code: status.code, ownCodes: status.ownCodes, actions: status.actions }
             : item)))
         } catch (error) {
           const message = String((error as Error)?.message || error)
@@ -180,7 +198,7 @@ export function InviteCodeDialog({
       const payload = await panelRequest('POST', `/api/accounts/${encodeURIComponent(id)}/invite-code`, { code: trimmed })
       const status = readStatus(payload)
       setRows(current => current.map(item => (item.id === id
-        ? { ...item, busy: false, state: 'ready', activated: status.activated, code: status.code || trimmed, ownCodes: status.ownCodes.length ? status.ownCodes : item.ownCodes }
+        ? { ...item, busy: false, state: 'ready', activated: status.activated, code: status.code || trimmed, ownCodes: status.ownCodes.length ? status.ownCodes : item.ownCodes, actions: status.actions }
         : item)))
       if (!quiet) {
         const who = rows.find(item => item.id === id)?.name || ''
@@ -295,7 +313,11 @@ export function InviteCodeDialog({
           {/* 顶部只留总览 + 重新查询（批量入口在各自平台行上） */}
           <div className='flex flex-wrap items-center gap-2'>
             <span className='text-xs text-subtle'>
-              {t('共 {total} 个号 · 已填 {filled} 个', { total: rows.length, filled: filledCount })}
+              {rows.length > 0 && bindCount === rows.length
+                ? t('共 {total} 个号 · 已填 {filled} 个', { total: rows.length, filled: filledCount })
+                : bindCount === 0
+                  ? t('共 {total} 个号', { total: rows.length })
+                  : t('共 {total} 个号 · 可填 {bind} 个 · 已填 {filled} 个', { total: rows.length, bind: bindCount, filled: bindFilled })}
             </span>
             <Button variant='outline' className='ml-auto' disabled={loading || batchBusy}
               onClick={() => void refresh()}>
@@ -307,7 +329,7 @@ export function InviteCodeDialog({
 
           {rows.length === 0 && !loading ? (
             <p className='mt-4 text-sm text-subtle'>
-              {t('当前没有支持邀请码的账号。这一项按平台能力显示 —— 目前只有 Loomy 支持。')}
+              {t('当前没有支持邀请码的账号。这一项按插件申报显示 —— Loomy 和 KroWork 支持。')}
             </p>
           ) : null}
 
@@ -316,6 +338,9 @@ export function InviteCodeDialog({
             <div className='mt-4 max-h-[52vh] divide-y divide-border/50 overflow-y-auto overscroll-contain pr-1'>
               {platforms.map(platform => {
                 const isCollapsed = collapsed.includes(platform.provider)
+                /** 这一组里申报了 bind 的号：批量入口与「可填 K 个」都看它 */
+                const platformBind = platform.rows.filter(row => row.actions.includes('bind'))
+                const platformFilled = platformBind.filter(row => row.state === 'ready' && row.activated).length
                 return (
                   <div key={platform.provider}>
                     {/* 平台行：左色条 + 浅底 + 加粗；右侧是**这个平台**的批量入口。
@@ -328,20 +353,26 @@ export function InviteCodeDialog({
                         <span className='w-3 shrink-0 text-subtle'>{isCollapsed ? '▸' : '▾'}</span>
                         <span className='min-w-0 flex-1 truncate'>{platform.label}</span>
                         <span className='shrink-0 text-xs font-normal text-subtle tabular-nums'>
-                          {t('{total} 个号 · 已填 {filled} 个', { total: platform.rows.length, filled: platform.filled })}
+                          {platform.rows.length > 0 && platformBind.length === platform.rows.length
+                            ? t('{total} 个号 · 已填 {filled} 个', { total: platform.rows.length, filled: platform.filled })
+                            : platformBind.length === 0
+                              ? t('{total} 个号', { total: platform.rows.length })
+                              : t('{total} 个号 · 可填 {bind} 个 · 已填 {filled} 个', { total: platform.rows.length, bind: platformBind.length, filled: platformFilled })}
                         </span>
                       </button>
-                      <Button size='sm' variant='outline' disabled={loading || batchBusy}
-                        className='shrink-0'
-                        onClick={() => setBatchOpen(list => (list.includes(platform.provider)
-                          ? list.filter(item => item !== platform.provider)
-                          : [...list, platform.provider]))}>
-                        {t('批量填写')}
-                      </Button>
+                      {platformBind.length > 0 ? (
+                        <Button size='sm' variant='outline' disabled={loading || batchBusy}
+                          className='shrink-0'
+                          onClick={() => setBatchOpen(list => (list.includes(platform.provider)
+                            ? list.filter(item => item !== platform.provider)
+                            : [...list, platform.provider]))}>
+                          {t('批量填写')}
+                        </Button>
+                      ) : null}
                     </div>
 
                     {/* 平台级批量输入：只影响这一家 */}
-                    {batchOpen.includes(platform.provider) ? (
+                    {batchOpen.includes(platform.provider) && platformBind.length > 0 ? (
                       <div className='flex items-center gap-2 border-t border-border/40 bg-muted/30 px-2 py-2 pl-8'>
                         <Input className='w-[180px]' placeholder={t('这一家的邀请码')}
                           value={batchDraft[platform.provider] || ''}
@@ -375,7 +406,8 @@ export function InviteCodeDialog({
                                     <span className='text-subtle'>{t('查询中…')}</span>
                                   ) : row.state === 'error' ? (
                                     <span className='truncate text-destructive' title={row.error}>{row.error}</span>
-                                  ) : row.activated ? (
+                                  ) : !row.actions.includes('bind') ? null
+                                  : row.activated ? (
                                     <>
                                       <Badge variant='success'>{t('已填')}</Badge>
                                       <span className='font-mono text-subtle'>{row.code || '—'}</span>
@@ -391,14 +423,18 @@ export function InviteCodeDialog({
                                     再提交什么都会回 `alreadyActivated: true`（不是成功、也不是失败），
                                     让人以为"随便填都行"。禁掉比事后解释清楚。
                                   */}
-                                  <Button size='sm' variant='ghost'
-                                    disabled={row.busy || (row.state === 'ready' && row.activated)}
-                                    title={row.state === 'ready' && row.activated ? t('这个号已经填过邀请码了') : undefined}
-                                    onClick={() => toggleInline(row.id, 'fill')}>{t('填写')}</Button>
+                                  {row.actions.includes('bind') ? (
+                                    <Button size='sm' variant='ghost'
+                                      disabled={row.busy || (row.state === 'ready' && row.activated)}
+                                      title={row.state === 'ready' && row.activated ? t('这个号已经填过邀请码了') : undefined}
+                                      onClick={() => toggleInline(row.id, 'fill')}>{t('填写')}</Button>
+                                  ) : null}
                                   <Button size='sm' variant='ghost' disabled={row.busy}
                                     onClick={() => toggleInline(row.id, 'view')}>{t('查看')}</Button>
-                                  <Button size='sm' variant='ghost' disabled={row.busy}
-                                    onClick={() => toggleInline(row.id, 'redeem')}>{t('兑换')}</Button>
+                                  {row.actions.includes('redeem') ? (
+                                    <Button size='sm' variant='ghost' disabled={row.busy}
+                                      onClick={() => toggleInline(row.id, 'redeem')}>{t('兑换')}</Button>
+                                  ) : null}
                                 </span>
                               </div>
 
