@@ -447,6 +447,16 @@ body.queue-dragging * { cursor: grabbing; }
   cursor: pointer;
 }
 
+/* 悬停：主色 12% 混进常态底色 + 左侧 3px 主色竖条。
+   光靠底色加深看不出来 —— 分组带原有的 hover 底色是 97.67% → 93.2%，只差 4.5%，
+   鼠标扫过时认不出停在哪一条上（2026-12）。
+   底色带 !important：滚动吸顶时 accounts-panels.tsx 会往 td 上写内联 background，
+   内联优先级高于类选择器，不压的话吸顶的那几条不生效。 */
+.grp-band:hover > td {
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface-2)) !important;
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
 .grp-band-inner {
   display: flex;
   align-items: center;
