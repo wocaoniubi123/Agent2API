@@ -474,7 +474,7 @@ async fn resolve_trusted_digest(url: &str) -> Option<(String, u64)> {
             }
         }
     }
-    let endpoint = website::release_tag_api_url(&target.repository, &target.tag);
+    let endpoint = website::release_tag_api_url(&target.repository, &target.tag, target.github);
     let (status, payload) = fetch_json(&endpoint, DIGEST_FETCH_TIMEOUT_MS).await.ok()?;
     if !status.is_success() {
         return None;
