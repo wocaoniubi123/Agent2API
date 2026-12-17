@@ -90,7 +90,7 @@ pub(crate) enum TextKey {
 
 impl TextKey {
     #[cfg(test)]
-    const ALL: [Self; 39] = [
+    const ALL: [Self; 40] = [
         Self::TrayShowMain,
         Self::TrayResetUi,
         Self::TrayCheckUpdate,

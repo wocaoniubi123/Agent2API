@@ -217,10 +217,15 @@ pub fn take_deep_link_imports(
 }
 
 /// 粗判字符串是否以 `agent2api:` 开头（大小写不敏感）。
+///
+/// 按字节比较前 9 个 ASCII 字节，不对 `&str` 做字节切片：单实例回调会把第二实例的
+/// 全部命令行参数（含 argv[0] 的 exe 路径）转进来，路径里带中文时按字节下标切 `&str`
+/// 会落在字符中间 panic。
 pub fn is_agent2api_url(raw: &str) -> bool {
-    raw.len() > SCHEME.len()
-        && raw[..SCHEME.len()].eq_ignore_ascii_case(SCHEME)
-        && raw.as_bytes().get(SCHEME.len()) == Some(&b':')
+    let bytes = raw.as_bytes();
+    bytes.len() > SCHEME.len()
+        && bytes[..SCHEME.len()].eq_ignore_ascii_case(SCHEME.as_bytes())
+        && bytes[SCHEME.len()] == b':'
 }
 
 /// 供冷启动兜底扫描命令行参数中的 `agent2api://` 链接。
@@ -903,5 +908,15 @@ mod tests {
         assert!(!queue.push_raw_url(url));
         let taken = queue.take_all();
         assert_eq!(taken.len(), 1);
+    }
+
+    #[test]
+    fn non_ascii_arguments_are_not_mistaken_for_deep_links() {
+        // 单实例回调会把 exe 路径（含中文）当参数传进来，这里曾按字节切 &str 导致 panic。
+        assert!(!is_agent2api_url("E:\\1反代项目\\Agent2API\\agent2api.exe"));
+        assert!(!is_agent2api_url("这是一个中文参数"));
+        assert!(!is_agent2api_url("agent2"));
+        assert!(is_agent2api_url("agent2api://v1/import?name=Demo"));
+        assert!(is_agent2api_url("Agent2API://v1/import?name=Demo"));
     }
 }
