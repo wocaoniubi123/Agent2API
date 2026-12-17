@@ -35,6 +35,9 @@ export function accountUsageRevision(): number { return listRevision }
 export function accountBalanceRevision(): number { return balanceRevision }
 let snapshotPending: Promise<boolean> | undefined
 let snapshotRequested = 0
+let snapshotInflightScopeKey: string | null = null
+let snapshotInflightAt = 0
+const SNAPSHOT_COALESCE_MS = 800
 installUsageTaskSync(syncBalancesSnapshot)
 if (typeof window !== 'undefined') {
   window.addEventListener('wb:management-session-changed', () => {
@@ -122,13 +125,45 @@ async function repairStaleDetail(): Promise<void> {
   if (shapeRepairStarted) return
   shapeRepairStarted = true
   for (const account of allAccounts().filter(detailMissing)) {
+    if (document.hidden || shared().wbApp?.currentPage !== 'accounts') {
+      shapeRepairStarted = false
+      return
+    }
     try {
       await queryUsageFor(account.id, false)
     } catch { /* 明细补查不覆盖已有的余额结论。 */ }
   }
 }
 
+function computeSnapshotScope(): { scope: string[] | undefined; scopeKey: string } {
+  const store = getStore()
+  const dialog = store.dialog
+  const batchIds = store.usageBatch && !store.usageBatch.dismissed
+    ? [...store.usageBatch.entries.keys()]
+    : []
+  const narrowed = shared().wbApp?.getState?.()?.accounts?.indexOnly
+    ? [...new Set([...store.visibleUsageIds, ...store.usageInflight, ...batchIds,
+      ...(dialog?.kind === 'settings' ? [dialog.id] : [])])]
+    : undefined
+  // 收窄后为空就退回全量。索引模式下 scope 只取「当前可见账号」，而账号列表
+  // 默认是收起的分组——一个都没展开时 scope 是空数组，`getBalancesSnapshot([])`
+  // 返回 0 条，applyBalances 什么都不写，queryRows / usageMap 保持空，
+  // 于是所有依赖余额缓存的视图都失效：「今日积分」恒为 0 条、余额列显示
+  // 「还没有查询过余额」（2026-11-20 在运行中的面板上实测：空 ids 返回 0 条，
+  // 无参返回 73 条）。这个接口只读 account_usage_records 表，
+  // 两种调用都不触发官方上游查询，所以退回全量不多打上游、也不多一次往返。
+  const scope = Array.isArray(narrowed) && narrowed.length === 0 ? undefined : narrowed
+  const scopeKey = Array.isArray(scope) ? [...scope].sort().join('|') : '*'
+  return { scope, scopeKey }
+}
+
 export function syncBalancesSnapshot(): Promise<boolean> {
+  if (snapshotPending) {
+    const { scopeKey } = computeSnapshotScope()
+    if (scopeKey === snapshotInflightScopeKey && Date.now() - snapshotInflightAt < SNAPSHOT_COALESCE_MS) {
+      return snapshotPending
+    }
+  }
   snapshotRequested++
   if (!snapshotPending) snapshotPending = (async () => {
     let completed: number
@@ -138,31 +173,19 @@ export function syncBalancesSnapshot(): Promise<boolean> {
       applied = await readBalancesSnapshot() || applied
     } while (completed !== snapshotRequested)
     return applied
-  })().finally(() => { snapshotPending = undefined })
+  })().finally(() => {
+    snapshotPending = undefined
+    snapshotInflightScopeKey = null
+  })
   return snapshotPending
 }
 
 async function readBalancesSnapshot(): Promise<boolean> {
   try {
     const revision = usageTaskRevision()
-    const store = getStore()
-    const dialog = store.dialog
-    const batchIds = store.usageBatch && !store.usageBatch.dismissed
-      ? [...store.usageBatch.entries.keys()]
-      : []
-    const narrowed = shared().wbApp?.getState?.()?.accounts?.indexOnly
-      ? [...new Set([...store.visibleUsageIds, ...store.usageInflight, ...batchIds,
-        ...(dialog?.kind === 'settings' ? [dialog.id] : [])])]
-      : undefined
-    // 收窄后为空就退回全量。索引模式下 scope 只取「当前可见账号」，而账号列表
-    // 默认是收起的分组——一个都没展开时 scope 是空数组，`getBalancesSnapshot([])`
-    // 返回 0 条，applyBalances 什么都不写，queryRows / usageMap 保持空，
-    // 于是所有依赖余额缓存的视图都失效：「今日积分」恒为 0 条、余额列显示
-    // 「还没有查询过余额」（2026-11-20 在运行中的面板上实测：空 ids 返回 0 条，
-    // 无参返回 73 条）。这个接口只读 account_usage_records 表，
-    // 两种调用都不触发官方上游查询，所以退回全量不多打上游、也不多一次往返。
-    const scope = Array.isArray(narrowed) && narrowed.length === 0 ? undefined : narrowed
-    const scopeKey = Array.isArray(scope) ? [...scope].sort().join('|') : '*'
+    const { scope, scopeKey } = computeSnapshotScope()
+    snapshotInflightScopeKey = scopeKey
+    snapshotInflightAt = Date.now()
     const resultsRev = lastResultsRev && lastResultsScopeKey === scopeKey ? lastResultsRev : undefined
     const data = await usageQueryDeadline(
       Promise.resolve(shared().workbuddyDesktop?.getBalancesSnapshot?.(scope, resultsRev ? { resultsRev } : undefined)),
