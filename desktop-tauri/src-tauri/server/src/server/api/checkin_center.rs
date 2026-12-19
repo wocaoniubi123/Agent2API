@@ -382,6 +382,7 @@ fn build_center(state: &ServerState, summary_only: bool) -> Value {
                 .checkin_by_provider
                 .get(&account_text(account, "provider"))
                 .is_some_and(|declared| declared.growth)
+                && crate::server::api::growth::supports_growth(account)
         })
         .map(|account| {
             json!({
