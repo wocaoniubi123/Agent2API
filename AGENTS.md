@@ -1,5 +1,5 @@
 # AGENTS.md
-
+> 未经允许禁止擅自修改Agent2API网关构建出安装包
 > **涉及分支、发版、版本号的操作，一律按 Skill `release-flow` 执行：**
 > **`.agents/skills/release-flow/SKILL.md`** —— 动手前先读它，细则一律以该文件为准，本文件只作入口指路。
 >
